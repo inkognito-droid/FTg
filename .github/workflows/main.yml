@@ -61,30 +61,40 @@ jobs:
           import re
           from pathlib import Path
 
-          # Change package suffix
+          # Change only standalone package suffix
           gradle = Path("TMessagesProj_AppStandalone/build.gradle")
           content = gradle.read_text()
+
           content, count = re.subn(
-              r'applicationIdSuffix\s+"\.web"',
-              'applicationIdSuffix ".ali"',
-              content
+              r'(standalone\s*\{.*?applicationIdSuffix\s+")\.web(")',
+              r'\1.ali\2',
+              content,
+              count=1,
+              flags=re.S
           )
+
           if count != 1:
-              raise SystemExit(f"Expected one .web suffix, found {count}")
+              raise SystemExit(
+                  f"Expected one standalone .web suffix, found {count}"
+              )
+
           gradle.write_text(content)
-          print("Package suffix: .ali")
+          print("Standalone package suffix: .ali")
 
           # Change application name
           strings = Path("TMessagesProj/src/main/res/values/strings.xml")
           content = strings.read_text()
+
           content, count = re.subn(
               r'(<string name="AppName">).*?(</string>)',
               r'\1Aligram\2',
               content,
               count=1
           )
+
           if count != 1:
               raise SystemExit("AppName string not found")
+
           strings.write_text(content)
           print("Application name: Aligram")
 
@@ -115,7 +125,9 @@ jobs:
           )
 
           if id_count != 1 or hash_count != 1:
-              raise SystemExit("Could not locate APP_ID or APP_HASH in BuildVars.java")
+              raise SystemExit(
+                  "Could not locate APP_ID or APP_HASH in BuildVars.java"
+              )
 
           build_vars.write_text(content)
           print("Telegram API credentials configured")
