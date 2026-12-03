@@ -1,3 +1,4 @@
+
 name: Build FTg APK
 
 on:
@@ -27,16 +28,28 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4.0.4
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+
+      - name: Cache Android SDK components
+        uses: actions/cache@v5.1.0
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platforms/android-36
+            ${{ env.ANDROID_HOME }}/build-tools/36.0.0
+            ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+          key: android-sdk-${{ runner.os }}-36-36.0.0-27.2.12479018
+
       - name: Install Android SDK components
         run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager \
             "platforms;android-36" \
             "build-tools;36.0.0" \
             "ndk;27.2.12479018"
-
-      - name: Grant execute permission to Gradle
-        run: chmod +x gradlew
 
       - name: Build standalone APK
         run: ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace --no-daemon
@@ -46,5 +59,4 @@ jobs:
         with:
           name: FTg-standalone-apk
           if-no-files-found: error
-          path: |
-            TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
+          path: TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
