@@ -1,5 +1,5 @@
 
-name: Build FTg APK
+name: Build Aligram APK
 
 on:
   workflow_dispatch:
@@ -51,12 +51,82 @@ jobs:
             "build-tools;36.0.0" \
             "ndk;27.2.12479018"
 
+      - name: Configure Aligram
+        env:
+          TG_APP_ID: ${{ secrets.TG_APP_ID }}
+          TG_APP_HASH: ${{ secrets.TG_APP_HASH }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          # Change package suffix
+          gradle = Path("TMessagesProj_AppStandalone/build.gradle")
+          content = gradle.read_text()
+          content, count = re.subn(
+              r'applicationIdSuffix\s+"\.web"',
+              'applicationIdSuffix ".ali"',
+              content
+          )
+          if count != 1:
+              raise SystemExit(f"Expected one .web suffix, found {count}")
+          gradle.write_text(content)
+          print("Package suffix: .ali")
+
+          # Change application name
+          strings = Path("TMessagesProj/src/main/res/values/strings.xml")
+          content = strings.read_text()
+          content, count = re.subn(
+              r'(<string name="AppName">).*?(</string>)',
+              r'\1Aligram\2',
+              content,
+              count=1
+          )
+          if count != 1:
+              raise SystemExit("AppName string not found")
+          strings.write_text(content)
+          print("Application name: Aligram")
+
+          # Configure Telegram API credentials
+          app_id = os.environ.get("TG_APP_ID", "").strip()
+          app_hash = os.environ.get("TG_APP_HASH", "").strip()
+
+          if not app_id.isdigit() or not app_hash:
+              raise SystemExit("TG_APP_ID or TG_APP_HASH is missing")
+
+          build_vars = Path(
+              "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java"
+          )
+          content = build_vars.read_text()
+
+          content, id_count = re.subn(
+              r'(public static int APP_ID\s*=\s*)\d+',
+              lambda m: m.group(1) + app_id,
+              content,
+              count=1
+          )
+
+          content, hash_count = re.subn(
+              r'(public static String APP_HASH\s*=\s*)".*?"',
+              lambda m: m.group(1) + '"' + app_hash + '"',
+              content,
+              count=1
+          )
+
+          if id_count != 1 or hash_count != 1:
+              raise SystemExit("Could not locate APP_ID or APP_HASH in BuildVars.java")
+
+          build_vars.write_text(content)
+          print("Telegram API credentials configured")
+          PY
+
       - name: Build standalone APK
         run: ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: FTg-standalone-apk
+          name: Aligram-standalone-apk
           if-no-files-found: error
           path: TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
