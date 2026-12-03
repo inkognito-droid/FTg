@@ -1,0 +1,38 @@
+name: Build FTg APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+      - remove-news-build-apk
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android components
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
+
+      - name: Build APK
+        run: ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FTg-standalone-apk
+          if-no-files-found: error
+          path: TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
