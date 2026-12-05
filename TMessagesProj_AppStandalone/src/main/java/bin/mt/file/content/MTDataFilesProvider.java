@@ -132,7 +132,7 @@ public class MTDataFilesProvider extends DocumentsProvider {
     ) {
         int index = cursor.getColumnIndex(column);
         if (index >= 0) {
-            row.add(index, value);
+            row.add(column, value);
         }
     }
 
