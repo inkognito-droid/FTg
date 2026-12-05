@@ -3,10 +3,6 @@ name: Build Aligram APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - master
-      - remove-news-build-apk
 
 permissions:
   contents: read
@@ -61,7 +57,7 @@ jobs:
           import re
           from pathlib import Path
 
-          # Change only standalone package suffix
+          # Change standalone package suffix
           gradle = Path("TMessagesProj_AppStandalone/build.gradle")
           content = gradle.read_text()
 
