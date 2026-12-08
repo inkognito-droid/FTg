@@ -142,7 +142,8 @@ jobs:
 
           KEYSTORE="$RUNNER_TEMP/aligram-release.jks"
 
-          printf '%s' "$ALIGRAM_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          printf '%s' "$ALIGRAM_KEYSTORE_BASE64" \
+            | base64 --decode > "$KEYSTORE"
 
           if [ ! -s "$KEYSTORE" ]; then
             echo "Decoded keystore is empty"
@@ -176,6 +177,9 @@ jobs:
       - name: Verify APK signature
         env:
           ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
+          ALIGRAM_KEYSTORE_PATH: ${{ runner.temp }}/aligram-release.jks
+          ALIGRAM_KEYSTORE_PASSWORD: ${{ secrets.ALIGRAM_KEYSTORE_PASSWORD }}
+          ALIGRAM_KEY_ALIAS: ${{ secrets.ALIGRAM_KEY_ALIAS }}
         run: |
           set -euo pipefail
 
@@ -187,8 +191,34 @@ jobs:
             exit 1
           fi
 
-          "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" \
-            verify --verbose --print-certs "$APK"
+          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
+
+          EXPECTED=$(keytool -exportcert \
+            -alias "$ALIGRAM_KEY_ALIAS" \
+            -keystore "$ALIGRAM_KEYSTORE_PATH" \
+            -storepass "$ALIGRAM_KEYSTORE_PASSWORD" \
+            | sha256sum | awk '{print toupper($1)}')
+
+          ACTUAL=$("$APKSIGNER" verify --verbose --print-certs "$APK" \
+            | sed -n 's/.*certificate SHA-256 digest: //p' \
+            | head -n 1 \
+            | tr -d ':' \
+            | tr '[:lower:]' '[:upper:]')
+
+          echo "JKS SHA-256: $EXPECTED"
+          echo "APK SHA-256: $ACTUAL"
+
+          if [ -z "$ACTUAL" ]; then
+            echo "ERROR: Could not read APK certificate"
+            exit 1
+          fi
+
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "ERROR: APK was signed with a different certificate"
+            exit 1
+          fi
+
+          echo "APK signature matches Aligram keystore"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
