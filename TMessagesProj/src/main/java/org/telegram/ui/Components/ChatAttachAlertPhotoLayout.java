@@ -777,6 +777,18 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         // the albums' list and the shown album's name: never shown itself, the header's title opens the list as its menu
         dropDownContainer.setSubMenuOpenSide(1);
 
+        FrameLayout.LayoutParams flp = LayoutHelper.createFrame(
+                LayoutHelper.WRAP_CONTENT,
+                LayoutHelper.MATCH_PARENT,
+                Gravity.TOP | Gravity.LEFT,
+                60, 0, 40, 0
+        );
+        flp.topMargin = AndroidUtilities.statusBarHeight;
+        parentAlert.actionBar.addView(dropDownContainer, 0, flp);
+        dropDownContainer.setOnClickListener(
+                view -> dropDownContainer.toggleSubMenu()
+        );
+
         dropDown = new TextView(context);
         dropDown.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         dropDown.setGravity(Gravity.LEFT);
@@ -1988,14 +2000,12 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 final int i = a + 10;
                 btn.setOnClickListener(v -> {
                     parentAlert.actionBar.getActionBarMenuOnItemClick().onItemClick(i);
-                    parentAlert.simpleActionBar.closeMenuOverlay(true);
+                    dropDownContainer.toggleSubMenu();
                 });
             }
         }
         updateHeaderTitle(false);
     }
-
-    private final Runnable openAlbums = () -> parentAlert.simpleActionBar.openTitleMenu(dropDownContainer.getPopupLayout());
 
     /** The album shown is the header's title; a tap on it lists the albums, growing out of it (see getHeaderSpec). */
     private void updateHeaderTitle(boolean animated) {
@@ -2007,10 +2017,13 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     public ChatAttachAlert.HeaderSpec getHeaderSpec() {
         final ChatAttachAlert.HeaderSpec spec = super.getHeaderSpec();
         spec.title = dropDown != null ? dropDown.getText() : null;
-        final boolean albums = dropDownAlbums != null && !dropDownAlbums.isEmpty();
-        spec.titleClick = albums ? openAlbums : null;
         parentAlert.fillPhotoHeaderSpec(spec, false);
         return spec;
+    }
+
+    @Override
+    public boolean usesSimpleHeader() {
+        return false;
     }
 
     private ObjectAnimator fastScrollAlphaAnimator;
