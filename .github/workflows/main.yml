@@ -26,7 +26,6 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4.0.4
         env:
-          # SDK в каталоге, доступном на запись (runner доступен только в env шага, не job)
           ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
         with:
           packages: platform-tools
@@ -43,6 +42,8 @@ jobs:
           key: android-sdk-user-${{ runner.os }}-36-36.0.0-27.2.12479018
 
       - name: Install Android SDK components
+        env:
+          ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
         run: |
           sdkmanager \
             "platforms;android-36" \
@@ -59,7 +60,6 @@ jobs:
           import re
           from pathlib import Path
 
-          # Смена суффикса пакета для standalone
           gradle = Path("TMessagesProj_AppStandalone/build.gradle")
           content = gradle.read_text()
 
@@ -79,7 +79,6 @@ jobs:
           gradle.write_text(content)
           print("Standalone package suffix: .ali")
 
-          # Смена имени приложения
           strings = Path("TMessagesProj/src/main/res/values/strings.xml")
           content = strings.read_text()
 
@@ -96,7 +95,6 @@ jobs:
           strings.write_text(content)
           print("Application name: Aligram")
 
-          # Подстановка Telegram API credentials
           app_id = os.environ.get("TG_APP_ID", "").strip()
           app_hash = os.environ.get("TG_APP_HASH", "").strip()
 
@@ -131,8 +129,66 @@ jobs:
           print("Telegram API credentials configured")
           PY
 
+      - name: Restore Aligram signing key
+        env:
+          ALIGRAM_KEYSTORE_BASE64: ${{ secrets.ALIGRAM_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$ALIGRAM_KEYSTORE_BASE64" ]; then
+            echo "ALIGRAM_KEYSTORE_BASE64 is missing"
+            exit 1
+          fi
+
+          KEYSTORE="$RUNNER_TEMP/aligram-release.jks"
+
+          printf '%s' "$ALIGRAM_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+
+          if [ ! -s "$KEYSTORE" ]; then
+            echo "Decoded keystore is empty"
+            exit 1
+          fi
+
+          chmod 600 "$KEYSTORE"
+          echo "ALIGRAM_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+
+          echo "Aligram signing key restored"
+
       - name: Build standalone APK
-        run: ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace --no-daemon
+        env:
+          ALIGRAM_KEYSTORE_PASSWORD: ${{ secrets.ALIGRAM_KEYSTORE_PASSWORD }}
+          ALIGRAM_KEY_ALIAS: ${{ secrets.ALIGRAM_KEY_ALIAS }}
+          ALIGRAM_KEY_PASSWORD: ${{ secrets.ALIGRAM_KEY_PASSWORD }}
+          ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
+        run: |
+          set -euo pipefail
+
+          test -n "$ALIGRAM_KEYSTORE_PATH"
+          test -f "$ALIGRAM_KEYSTORE_PATH"
+          test -n "$ALIGRAM_KEYSTORE_PASSWORD"
+          test -n "$ALIGRAM_KEY_ALIAS"
+          test -n "$ALIGRAM_KEY_PASSWORD"
+
+          ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone \
+            --stacktrace \
+            --no-daemon
+
+      - name: Verify APK signature
+        env:
+          ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
+        run: |
+          set -euo pipefail
+
+          APK=$(find TMessagesProj_AppStandalone/build/outputs/apk \
+            -type f -name '*.apk' -print -quit)
+
+          if [ -z "$APK" ]; then
+            echo "APK not found"
+            exit 1
+          fi
+
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" \
+            verify --verbose --print-certs "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
