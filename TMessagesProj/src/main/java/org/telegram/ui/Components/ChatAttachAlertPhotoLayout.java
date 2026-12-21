@@ -4073,6 +4073,11 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         if (Build.VERSION.SDK_INT >= 23) {
             noGalleryPermissions = isNoGalleryPermissions();
         }
+        // The attach picker may be the first screen to request the device gallery. Start its initial scan here so
+        // the album menu is populated on the first opening, rather than only after the picker is reopened.
+        if (mediaEnabled && !noGalleryPermissions && gallery == null) {
+            loadGalleryPhotos();
+        }
         clearSelectedPhotos();
         // a new picking session: edits of the previous one (also of photos left unselected) are gone with their
         // entries. Not while a viewer is open: an alert opened from it (paint "add image") is a nested session,

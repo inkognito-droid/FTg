@@ -621,6 +621,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
+    private final static int copy_user_id = 49;
 
     private Rect rect = new Rect();
 
@@ -3266,6 +3267,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     TLRPC.User user = getMessagesController().getUser(userId);
                     if (AndroidUtilities.addToClipboard(getMessagesController().linkPrefix + "/" + UserObject.getPublicUsername(user))) {
                         BulletinFactory.of(ProfileActivity.this).createCopyLinkBulletin().show();
+                    }
+                } else if (id == copy_user_id) {
+                    if (AndroidUtilities.addToClipboard(Long.toString(userId))) {
+                        BulletinFactory.of(ProfileActivity.this).createCopyBulletin(getString(R.string.TextCopied), resourcesProvider).show();
                     }
                 } else if (id == set_username) {
                     presentFragment(new ChangeUsernameActivity());
@@ -13270,6 +13275,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             otherItem.showSubItem(add_photo);
             otherItem.hideSubItem(edit_avatar);
             otherItem.hideSubItem(delete_avatar);
+        }
+        if (userId != 0) {
+            otherItem.addSubItem(copy_user_id, R.drawable.msg_copy, "ID");
         }
 
         isCallAvailable = callItemVisible;
